@@ -1,0 +1,55 @@
+[build-system]
+requires = ["setuptools>=42", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "biotrax"
+version = "0.1.0"
+description = "Unified genomic track, peak, and sequence discovery and download (ENCODE, ChIP-Atlas, ReMap, GEO, SRA/ENA)"
+readme = "README.md"
+license = { file = "LICENSE" }
+authors = [
+    { name = "Brian Amburn", email = "gsdewson@utmb.edu" }
+]
+keywords = ["genomics", "ENCODE", "ChIP-seq", "eCLIP", "SRA", "ENA", "GEO", "bioinformatics"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Bio-Informatics",
+]
+requires-python = ">=3.10"
+dependencies = [
+    "httpx>=0.27,<1.0",
+    "fastmcp>=3.4,<4.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "pytest-cov",
+    "anyio>=4.0",
+]
+
+[project.scripts]
+biotrax = "biotrax.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/SpaceSorcerer/BioTrax"
+Repository = "https://github.com/SpaceSorcerer/BioTrax"
+Issues = "https://github.com/SpaceSorcerer/BioTrax/issues"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["biotrax*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]
