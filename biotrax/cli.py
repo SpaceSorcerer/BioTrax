@@ -43,6 +43,8 @@ import sys
 from pathlib import Path
 from typing import Any, Optional
 
+from biotrax.core import get_default_download_root
+
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -192,6 +194,7 @@ def cmd_get_dataset(args: argparse.Namespace) -> None:
 def cmd_download_tracks(args: argparse.Namespace) -> None:
     from biotrax.core import TrackFile, Dataset, download_items, normalize_genome
 
+    out_root = args.out_root if args.out_root is not None else str(get_default_download_root())
     items_raw: list[dict] = _load_json_arg(args.items)
     track_files: list[TrackFile] = []
 
@@ -234,7 +237,7 @@ def cmd_download_tracks(args: argparse.Namespace) -> None:
     try:
         results = download_items(
             track_files,
-            out_root=args.out_root,
+            out_root=out_root,
             gunzip=args.gunzip,
             progress=True,
         )
@@ -255,7 +258,7 @@ def cmd_download_tracks(args: argparse.Namespace) -> None:
             "downloaded": downloaded,
             "n_success": n_success,
             "n_failed": len(results) - n_success,
-            "out_root": args.out_root,
+            "out_root": out_root,
         })
     except Exception as exc:
         _exit_err(str(exc))
@@ -303,6 +306,7 @@ def cmd_download_fastq(args: argparse.Namespace) -> None:
     from biotrax.core import download_items
     from biotrax.exporters.nfcore_rnaseq import write_nfcore_samplesheet
 
+    out_root = args.out_root if args.out_root is not None else str(get_default_download_root())
     adapter = SRAENAAdapter()
     all_runs = []
     errors = []
@@ -319,7 +323,7 @@ def cmd_download_fastq(args: argparse.Namespace) -> None:
     if not all_runs:
         _exit_err("No runs resolved from the provided accessions.")
 
-    results = download_items(all_runs, out_root=args.out_root, progress=True)
+    results = download_items(all_runs, out_root=out_root, progress=True)
 
     # Build local_paths for samplesheet
     local_paths: dict[str, list[str]] = {}
@@ -330,7 +334,7 @@ def cmd_download_fastq(args: argparse.Namespace) -> None:
     ss_path = None
     if args.write_samplesheet and local_paths:
         ss_out = Path(args.samplesheet_path) if args.samplesheet_path else (
-            Path(args.out_root) / "SRA-ENA" / "samplesheet.csv"
+            Path(out_root) / "SRA-ENA" / "samplesheet.csv"
         )
         write_nfcore_samplesheet(
             all_runs, ss_out,
@@ -509,8 +513,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_dl.add_argument("--items",    required=True,
                       help='JSON array of TrackFile dicts (or @filename.json)')
-    p_dl.add_argument("--out-root", default="F:\\BioTrax",
-                      help="Root download directory (default F:\\BioTrax)")
+    p_dl.add_argument("--out-root", default=None,
+                      help=(
+                          "Root download directory. "
+                          "Defaults to $BIOTRAX_DOWNLOAD_ROOT if set, "
+                          "otherwise ~/BioTrax."
+                      ))
     p_dl.add_argument("--gunzip",   action="store_true",
                       help="Decompress .gz files after download")
     p_dl.set_defaults(func=cmd_download_tracks)
@@ -549,7 +557,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_fq.add_argument("--accessions",   nargs="+", required=True,
                       help="SRR/SRX/SRP/PRJNA/GSE/GSM accessions")
-    p_fq.add_argument("--out-root",     default="F:\\BioTrax")
+    p_fq.add_argument("--out-root",     default=None,
+                      help=(
+                          "Root download directory. "
+                          "Defaults to $BIOTRAX_DOWNLOAD_ROOT if set, "
+                          "otherwise ~/BioTrax."
+                      ))
     p_fq.add_argument("--strandedness", default="auto",
                       choices=["auto", "forward", "reverse", "unstranded"])
     p_fq.add_argument("--write-samplesheet", dest="write_samplesheet",

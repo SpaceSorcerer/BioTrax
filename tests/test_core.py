@@ -3,6 +3,7 @@ tests/test_core.py — unit tests for biotrax.core (no network required).
 """
 
 import json
+import os
 import pytest
 from pathlib import Path
 from biotrax.core import (
@@ -11,9 +12,41 @@ from biotrax.core import (
     SeqRun,
     normalize_genome,
     filesystem_slug,
+    get_default_download_root,
     BioTraxHTTPClient,
     _leaf_dir,
 )
+
+
+# ---------------------------------------------------------------------------
+# get_default_download_root
+# ---------------------------------------------------------------------------
+
+class TestGetDefaultDownloadRoot:
+    def test_returns_path_instance(self, monkeypatch):
+        monkeypatch.delenv("BIOTRAX_DOWNLOAD_ROOT", raising=False)
+        result = get_default_download_root()
+        assert isinstance(result, Path)
+
+    def test_home_fallback_when_env_unset(self, monkeypatch):
+        monkeypatch.delenv("BIOTRAX_DOWNLOAD_ROOT", raising=False)
+        result = get_default_download_root()
+        assert result == Path.home() / "BioTrax"
+
+    def test_env_var_overrides_home(self, monkeypatch, tmp_path):
+        monkeypatch.setenv("BIOTRAX_DOWNLOAD_ROOT", str(tmp_path / "custom_root"))
+        result = get_default_download_root()
+        assert result == tmp_path / "custom_root"
+
+    def test_empty_env_var_falls_back_to_home(self, monkeypatch):
+        monkeypatch.setenv("BIOTRAX_DOWNLOAD_ROOT", "")
+        result = get_default_download_root()
+        assert result == Path.home() / "BioTrax"
+
+    def test_whitespace_only_env_var_falls_back_to_home(self, monkeypatch):
+        monkeypatch.setenv("BIOTRAX_DOWNLOAD_ROOT", "   ")
+        result = get_default_download_root()
+        assert result == Path.home() / "BioTrax"
 
 
 # ---------------------------------------------------------------------------

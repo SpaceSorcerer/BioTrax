@@ -10,20 +10,27 @@ public repositories.  All adapters are verified against live APIs.
 
 ## MCP Add Command
 
-To register BioTrax as an MCP server in Claude Code:
+To register BioTrax as an MCP server in Claude Code (adjust path to your clone):
 
 ```bash
-claude mcp add biotrax -- E:\Claude\BioTrax\.venv\Scripts\python.exe E:\Claude\BioTrax\biotrax\server.py
+claude mcp add biotrax -- /path/to/BioTrax/.venv/bin/python /path/to/BioTrax/biotrax/server.py
+# Windows example (author's dev machine):
+# claude mcp add biotrax -- E:\Claude\BioTrax\.venv\Scripts\python.exe E:\Claude\BioTrax\biotrax\server.py
 ```
 
 The server runs in stdio transport mode (standard for Claude Code MCP).  No
 `~/.claude.json` edits required — the `claude mcp add` command handles
 registration.  Do not modify `~/.claude.json` manually.
 
+To set the download root, add `BIOTRAX_DOWNLOAD_ROOT` to the server's environment
+in your MCP config, or export it in your shell before running.
+
 To run the server manually (for debugging):
 
 ```bash
-E:\Claude\BioTrax\.venv\Scripts\python.exe E:\Claude\BioTrax\biotrax\server.py
+python -m biotrax.server
+# or:
+python /path/to/BioTrax/biotrax/server.py
 ```
 
 ---
@@ -161,45 +168,48 @@ tested queries (2026-06-19).  The adapter works around this by using
 `/data/chip_antigen` + POST `/download` for all searches.  If ChIP-Atlas
 fixes their search endpoint, the adapter can be simplified.
 
-### Download layout: `F:\BioTrax` is the default root
-The default download root is `F:\BioTrax` (Brian's research data drive).
-Pass `out_root` to any download function to change it.
+### Download root: configurable via env var
+The default download root is `~/BioTrax` (portable per-user default).
+Set `BIOTRAX_DOWNLOAD_ROOT` in the environment to point to any path, or
+pass `out_root=` explicitly to any download function.
+(Author's dev machine used `F:\BioTrax` set via `BIOTRAX_DOWNLOAD_ROOT`.)
 
 ---
 
 ## Package structure
 
 ```
-E:\Claude\BioTrax\
-  biotrax\
+<repo>/
+  biotrax/
     __init__.py
-    core.py              Dataset, TrackFile, SeqRun; HTTP client; slug; download
+    core.py              Dataset, TrackFile, SeqRun; HTTP client; slug; download;
+                         get_default_download_root (env > ~/BioTrax)
     cli.py               argparse CLI (9 subcommands)
     server.py            FastMCP server (9 tools)
-    sources\
+    sources/
       base.py            SourceAdapter ABC
       encode.py          ENCODE portal REST adapter
       geo.py             NCBI Entrez / GEO FTP adapter
       sra_ena.py         ENA filereport + NCBI Entrez adapter
       chipatlas.py       ChIP-Atlas assembled BED adapter
       remap.py           ReMap2022 TF ChIP adapter
-    exporters\
+    exporters/
       nfcore_rnaseq.py   nf-core/rnaseq samplesheet writer
       nfcore_samplesheet.py  (stub shim for backward compat)
       reli_index.py      RBP-RELI / TF-RELI library index writer
       worksheet.py       Generic tidy TSV/CSV worksheet
       descriptor.py      Per-dataset + multi-dataset README writer
       sample_worksheet.py  (stub shim)
-  tests\
-    test_core.py         (45 tests)
+  tests/
+    test_core.py         (50 tests — includes get_default_download_root)
     test_base_adapter.py (14 tests)
     test_exporters.py    (29 tests)
-  examples\
+  examples/
     encode_eclip_qki.py  ENCODE QKI eCLIP search + list_files
     ctcf_peak_sources.py CTCF peaks from ENCODE + ChIP-Atlas + ReMap
     geo_provenance.py    GEO supplementary track files with DOI
     sra_ena_download.py  SRA/ENA run resolution + samplesheet export
-  docs\
+  docs/
     DESIGN_2026-06-19.md Full design spec
     BUILD_REPORT.md      This file
   pyproject.toml
@@ -210,10 +220,11 @@ E:\Claude\BioTrax\
 
 ---
 
-## Environment
+## Build environment (author's dev machine)
 
-- Python 3.13.14 (venv at `E:\Claude\BioTrax\.venv`)
+- Python 3.13.14
 - fastmcp 3.4.2
 - httpx 0.28.1
 - pytest 9.1.1
 - Platform: Windows 11 Pro (Build 26200), x86_64
+- Download root was `F:\BioTrax` (set via `BIOTRAX_DOWNLOAD_ROOT` — not hardcoded)

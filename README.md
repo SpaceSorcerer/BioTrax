@@ -43,10 +43,11 @@ no SRA-toolkit dependency.
 
 ```bash
 # From source (recommended while pre-release):
-pip install -e E:/Claude/BioTrax
+git clone https://github.com/SpaceSorcerer/BioTrax.git
+pip install -e BioTrax
 
 # With uvx (runs without permanent install):
-uvx --from E:/Claude/BioTrax biotrax list-sources
+uvx --from /path/to/BioTrax biotrax list-sources
 
 # Once published to PyPI:
 pip install biotrax
@@ -56,18 +57,60 @@ Python >= 3.10 required. Dependencies: `httpx>=0.27`, `fastmcp>=0.4`.
 
 ---
 
+## Download root (configurable)
+
+By default, downloads land in **`~/BioTrax`** (your home directory).
+
+Set the environment variable `BIOTRAX_DOWNLOAD_ROOT` to use any path:
+
+```bash
+# Linux / macOS
+export BIOTRAX_DOWNLOAD_ROOT=/data/biotrax
+
+# Windows PowerShell
+$env:BIOTRAX_DOWNLOAD_ROOT = "D:\BioTraxData"
+
+# In an MCP config (e.g. Claude Code) — set under env for the server process
+```
+
+Precedence: explicit `out_root=` argument > `BIOTRAX_DOWNLOAD_ROOT` env var > `~/BioTrax`.
+
+> **Example local setup (author's machine):** `BIOTRAX_DOWNLOAD_ROOT=F:\BioTrax` is set
+> in the MCP server environment, pointing downloads to a dedicated research data drive.
+
+---
+
 ## MCP server (Claude / AI agents)
 
 ### Add to Claude Code
 
 ```bash
-claude mcp add biotrax -- E:\Claude\BioTrax\.venv\Scripts\python.exe E:\Claude\BioTrax\biotrax\server.py
+# Point to the Python interpreter and server module in your clone:
+claude mcp add biotrax -- /path/to/BioTrax/.venv/bin/python /path/to/BioTrax/biotrax/server.py
+```
+
+To set the download root in the MCP config, add it to the server's environment:
+
+```json
+{
+  "mcpServers": {
+    "biotrax": {
+      "command": "/path/to/.venv/bin/python",
+      "args": ["/path/to/BioTrax/biotrax/server.py"],
+      "env": {
+        "BIOTRAX_DOWNLOAD_ROOT": "/your/download/path"
+      }
+    }
+  }
+}
 ```
 
 ### Run manually (stdio transport)
 
 ```bash
-E:\Claude\BioTrax\.venv\Scripts\python.exe E:\Claude\BioTrax\biotrax\server.py
+python -m biotrax.server
+# or:
+python /path/to/BioTrax/biotrax/server.py
 ```
 
 ### Available MCP tools
@@ -115,6 +158,9 @@ biotrax search-runs --raw-query tax_eq(9606) --limit 5
 
 # List all sources and their filter keys
 biotrax list-sources
+
+# Override the download root for a single command
+biotrax download-tracks --items '[...]' --out-root /tmp/test_download
 ```
 
 ---
@@ -205,36 +251,37 @@ write_reli_index(track_files, local_paths, "CLIPseq.my_run.index")
 
 ## Download layout
 
-Files land in a self-describing, deterministic hierarchy under `F:\BioTrax\`:
+Files land in a self-describing, deterministic hierarchy under `$BIOTRAX_DOWNLOAD_ROOT`
+(or `~/BioTrax` by default):
 
 ```
-F:\BioTrax\
-  ENCODE\GRCh38\QKI__eCLIP__K562__ENCSR366YOG\
+$BIOTRAX_DOWNLOAD_ROOT/
+  ENCODE/GRCh38/QKI__eCLIP__K562__ENCSR366YOG/
       ENCFF786UOW.bed.gz
       manifest.tsv          <- file-level: filename, url, md5, size_bytes, format
       metadata.json         <- full Dataset: DOI, PMID, design_note, all fields
       README.md             <- human-readable per-dataset summary
 
-  ChIP-Atlas\GRCh38\TFs-and-others__CTCF__All-cell-types__05__hg38\
+  ChIP-Atlas/GRCh38/TFs-and-others__CTCF__All-cell-types__05__hg38/
       Oth.ALL.05.CTCF.AllCell.bed
       manifest.tsv
       metadata.json
       README.md
 
-  SRA-ENA\SRP123456\SRR12345678\
+  SRA-ENA/SRP123456/SRR12345678/
       SRR12345678_1.fastq.gz
       SRR12345678_2.fastq.gz
       manifest.tsv
       metadata.json
       README.md
 
-  GEO\GSE78509__IGF2BP1-H9ES-eCLIP\
+  GEO/GSE78509__IGF2BP1-H9ES-eCLIP/
       GSM2071742_IGF2BP1_H9ES_Rep1_eCLIP.InputNormalizedPeaks.bed.gz
       manifest.tsv
       metadata.json
       README.md
 
-  _index\
+  _index/
       biotrax_downloads_index.tsv   <- append-only master log of all downloads
 ```
 
@@ -434,7 +481,7 @@ docstring — never fabricate results.
 
 - **Genome:** GRCh38 (alias "hg38" accepted everywhere)
 - **Organism:** Homo sapiens
-- **Download root:** `F:\BioTrax`
+- **Download root:** `~/BioTrax` (override via `BIOTRAX_DOWNLOAD_ROOT` env var or `out_root=` argument)
 - **Output type default:** peaks (for peak sources)
 - **Strandedness default:** "auto" (for nf-core samplesheets)
 

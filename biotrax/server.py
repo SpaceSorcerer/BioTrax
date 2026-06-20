@@ -62,6 +62,7 @@ from biotrax.core import (
     SeqRun,
     TrackFile,
     download_items,
+    get_default_download_root,
     normalize_genome,
 )
 from biotrax.sources.chipatlas import ChipAtlasAdapter
@@ -340,7 +341,7 @@ def get_dataset(
 @mcp.tool()
 def download_tracks(
     items: list[dict],
-    out_root: str = "F:\\BioTrax",
+    out_root: Optional[str] = None,
     gunzip: bool = False,
 ) -> dict:
     """
@@ -362,8 +363,10 @@ def download_tracks(
                "source", "dataset_id", "file_id". Optional fields "parent"
                (Dataset dict) enrich provenance; if absent a minimal parent
                is constructed from the TrackFile fields.
-    out_root : Root download directory (default "F:\\BioTrax").
-               The section-7 folder hierarchy is created automatically.
+    out_root : Root download directory.  Defaults to the value of the
+               ``BIOTRAX_DOWNLOAD_ROOT`` environment variable if set, otherwise
+               ``~/BioTrax``.  The section-7 folder hierarchy is created
+               automatically.
     gunzip   : If True, decompress .gz files after download (default False).
 
     Returns
@@ -377,6 +380,7 @@ def download_tracks(
     """
     from biotrax.core import TrackFile, Dataset, download_items
 
+    resolved_root = str(out_root) if out_root is not None else str(get_default_download_root())
     track_files: list[TrackFile] = []
     for item in items:
         # Reconstruct parent Dataset if present
@@ -419,7 +423,7 @@ def download_tracks(
     try:
         results = download_items(
             track_files,
-            out_root=out_root,
+            out_root=resolved_root,
             gunzip=gunzip,
             progress=False,
         )
@@ -440,14 +444,14 @@ def download_tracks(
             "downloaded": downloaded,
             "n_success": n_success,
             "n_failed": len(results) - n_success,
-            "out_root": out_root,
+            "out_root": resolved_root,
         }
     except Exception as exc:
         return {
             "downloaded": [],
             "n_success": 0,
             "n_failed": len(items),
-            "out_root": out_root,
+            "out_root": resolved_root,
             "error": str(exc),
         }
 
@@ -557,7 +561,7 @@ def search_runs(
 @mcp.tool()
 def download_fastq(
     accessions: list[str],
-    out_root: str = "F:\\BioTrax",
+    out_root: Optional[str] = None,
     strandedness: str = "auto",
     write_samplesheet: bool = True,
     samplesheet_path: Optional[str] = None,
@@ -579,7 +583,9 @@ def download_fastq(
                          SRP123456, ERP, DRP, PRJNA, PRJEB — studies
                          GSE12345 — GEO series (resolved via NCBI → ENA)
                          GSM12345 — GEO samples
-    out_root         : Root download directory (default "F:\\BioTrax").
+    out_root         : Root download directory.  Defaults to the value of the
+                       ``BIOTRAX_DOWNLOAD_ROOT`` environment variable if set,
+                       otherwise ``~/BioTrax``.
     strandedness     : nf-core strandedness value for the samplesheet.
                        "auto" (default) | "forward" | "reverse" | "unstranded".
     write_samplesheet: If True (default), write an nf-core/rnaseq samplesheet
@@ -602,6 +608,7 @@ def download_fastq(
     from biotrax.exporters.nfcore_rnaseq import write_nfcore_samplesheet
     from biotrax.core import download_items
 
+    resolved_root = Path(out_root) if out_root is not None else get_default_download_root()
     adapter = SRAENAAdapter()
     all_runs: list[SeqRun] = []
     errors: list[str] = []
@@ -627,7 +634,7 @@ def download_fastq(
     try:
         results = download_items(
             all_runs,
-            out_root=out_root,
+            out_root=resolved_root,
             gunzip=False,
             progress=False,
         )
@@ -666,7 +673,7 @@ def download_fastq(
     ss_path_written: Optional[str] = None
     if write_samplesheet and local_paths:
         ss_out = Path(samplesheet_path) if samplesheet_path else (
-            Path(out_root) / "SRA-ENA" / "samplesheet.csv"
+            resolved_root / "SRA-ENA" / "samplesheet.csv"
         )
         try:
             write_nfcore_samplesheet(

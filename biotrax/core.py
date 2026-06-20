@@ -37,6 +37,40 @@ from typing import Any, Optional
 
 import httpx
 
+
+# ---------------------------------------------------------------------------
+# 0. Portable download-root resolution
+# ---------------------------------------------------------------------------
+
+def get_default_download_root() -> Path:
+    """
+    Return the default root directory for BioTrax downloads.
+
+    Precedence (highest → lowest):
+    1. Environment variable ``BIOTRAX_DOWNLOAD_ROOT`` — if set and non-empty,
+       this path is used as-is (supports any OS path convention).
+    2. ``Path.home() / "BioTrax"`` — a portable per-user default that works
+       on Linux, macOS, and Windows without any configuration.
+
+    Explicit ``out_root=`` arguments passed to download functions always
+    override this default (explicit arg > env > home default).
+
+    Example local setup (Brian's research machine)::
+
+        export BIOTRAX_DOWNLOAD_ROOT=F:\\BioTrax   # Windows PowerShell / MCP env
+        # or:
+        BIOTRAX_DOWNLOAD_ROOT=/mnt/f/BioTrax        # WSL
+
+    Returns
+    -------
+    Path
+        The resolved default download root (not created by this function).
+    """
+    env_val = os.environ.get("BIOTRAX_DOWNLOAD_ROOT", "").strip()
+    if env_val:
+        return Path(env_val)
+    return Path.home() / "BioTrax"
+
 # ---------------------------------------------------------------------------
 # 1. Data models
 # ---------------------------------------------------------------------------
@@ -570,7 +604,9 @@ def download_items(
     Parameters
     ----------
     items    : list of TrackFile or SeqRun instances
-    out_root : root download directory (default used by MCP: F:\\BioTrax)
+    out_root : root download directory.  Callers should pass
+               ``get_default_download_root()`` when no explicit path is given
+               (env var ``BIOTRAX_DOWNLOAD_ROOT`` > ``~/BioTrax``).
     gunzip   : if True, decompress .gz files after download
     progress : if True, print progress to stdout
     client   : optional shared BioTraxHTTPClient; one is created if not provided
